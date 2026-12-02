@@ -10,9 +10,9 @@
     "last_change": "2026-11-28T09:28:24.347596+00:00"
   },
   "GitHub": {
-    "description": "All Systems Operational",
-    "indicator": "none",
-    "last_change": "2026-11-29T03:42:48.166030+00:00"
+    "description": "Minor Service Outage",
+    "indicator": "minor",
+    "last_change": "2026-12-02T16:36:17.814198+00:00"
   },
   "OpenAI": {
     "description": "All Systems Operational",
