@@ -15,9 +15,9 @@
     "last_change": "2026-11-29T03:42:48.166030+00:00"
   },
   "OpenAI": {
-    "description": "Partial System Degradation",
-    "indicator": "minor",
-    "last_change": "2026-12-02T00:41:39.487420+00:00"
+    "description": "All Systems Operational",
+    "indicator": "none",
+    "last_change": "2026-12-02T01:45:57.534858+00:00"
   },
   "Railway": {
     "description": "All Systems Operational",
