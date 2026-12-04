@@ -10,9 +10,9 @@
     "last_change": "2026-11-28T09:28:24.347596+00:00"
   },
   "GitHub": {
-    "description": "Partially Degraded Service",
-    "indicator": "minor",
-    "last_change": "2026-12-04T01:19:58.018023+00:00"
+    "description": "All Systems Operational",
+    "indicator": "none",
+    "last_change": "2026-12-04T01:40:44.643170+00:00"
   },
   "OpenAI": {
     "description": "All Systems Operational",
