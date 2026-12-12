@@ -20,9 +20,9 @@
     "last_change": "2026-12-11T12:49:29.616747+00:00"
   },
   "Railway": {
-    "description": "SSH access issues for some users (MONITORING)",
-    "indicator": "minor",
-    "last_change": "2026-12-12T19:27:01.949522+00:00"
+    "description": "All Systems Operational",
+    "indicator": "none",
+    "last_change": "2026-12-12T20:53:31.513003+00:00"
   },
   "_page_guard": {
     "last_check": "2026-12-11T21:43:33.250193+00:00",
