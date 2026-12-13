@@ -20,7 +20,7 @@
     "last_change": "2026-12-11T12:49:29.616747+00:00"
   },
   "Railway": {
-    "description": "Bucket creation failing in US West (IDENTIFIED)",
+    "description": "Bucket creation failing in US West (INVESTIGATING)",
     "indicator": "minor",
     "last_change": "2026-12-13T15:18:49.975153+00:00"
   },
