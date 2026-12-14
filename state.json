@@ -20,9 +20,9 @@
     "last_change": "2026-12-13T21:43:52.059495+00:00"
   },
   "Railway": {
-    "description": "Packet loss affecting connectivity in Southeast Asia (Singapore) (INVESTIGATING)",
-    "indicator": "minor",
-    "last_change": "2026-12-14T15:48:03.986854+00:00"
+    "description": "All Systems Operational",
+    "indicator": "none",
+    "last_change": "2026-12-14T16:36:34.221728+00:00"
   },
   "_page_guard": {
     "last_check": "2026-12-13T21:43:52.454243+00:00",
