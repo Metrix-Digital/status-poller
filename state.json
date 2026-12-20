@@ -15,9 +15,9 @@
     "last_change": "2026-12-17T22:46:15.636001+00:00"
   },
   "OpenAI": {
-    "description": "Partial System Outage",
-    "indicator": "major",
-    "last_change": "2026-12-20T01:12:48.353741+00:00"
+    "description": "All Systems Operational",
+    "indicator": "none",
+    "last_change": "2026-12-20T03:47:51.563551+00:00"
   },
   "Railway": {
     "description": "All Systems Operational",
