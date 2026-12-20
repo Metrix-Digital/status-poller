@@ -1,8 +1,8 @@
 {
   "Anthropic": {
-    "description": "Partially Degraded Service",
-    "indicator": "minor",
-    "last_change": "2026-12-19T17:59:31.767167+00:00"
+    "description": "HTTP 405 from status endpoint",
+    "indicator": "unknown",
+    "last_change": "2026-12-20T17:26:56.155986+00:00"
   },
   "Cloudflare": {
     "description": "Partially Degraded Service",
@@ -10,9 +10,9 @@
     "last_change": "2026-11-28T09:28:24.347596+00:00"
   },
   "GitHub": {
-    "description": "All Systems Operational",
-    "indicator": "none",
-    "last_change": "2026-12-17T22:46:15.636001+00:00"
+    "description": "HTTP 405 from status endpoint",
+    "indicator": "unknown",
+    "last_change": "2026-12-20T17:26:56.283322+00:00"
   },
   "OpenAI": {
     "description": "All Systems Operational",
