@@ -1,15 +1,16 @@
 # status-poller
 
-Off-platform vendor status poller for the Aiterated / HCL fleet. Detects vendor
+Off-platform vendor status poller for our fleet. Detects vendor
 outages (Railway, OpenAI, Anthropic, Cloudflare, Neon, GitHub) within ~5 minutes
 and alerts Slack — so we learn about an outage from the system, not from stranded
-records 70 minutes later.
+records 70 minutes later. Slack gets only `major` and `critical`, and the
+first step below them (`minor` or `none`); every other change is recorded without a post.
 
 **Detection only.** It does not keep any service running. Its value is collapsing
 time-to-knowing, which buys: faster customer comms, no time wasted investigating a
 code path when the cause is upstream, and an outage log in FRIDAY for the post-mortem.
 
-Built 2026-05-20 after the 2026-05-19 Railway outage stranded 9 HCL SOs and took
+Built 2026-05-20 after an outage at a vendor on 2026-05-19 stranded records and took
 30 minutes to (mis)diagnose. See FRIDAY `claude-code/reference/check-status-page-before-code-path`.
 
 ## Why it runs on GitHub Actions, not Railway
@@ -50,13 +51,13 @@ No secrets live in the code (they're in Actions Secrets), so a public repo is sa
    ```
    gh secret set NEON_DATABASE_URL --body "postgres://USER:PASS@HOST/neondb?sslmode=require"
    ```
-   This is the FRIDAY project (`wispy-thunder-27280753`). The `infra_status` table already exists. Skip this secret to run Slack-only.
+   This is the project that holds `infra_status`; the table already exists. Skip this secret to run Slack-only.
 
 4. **Trigger a first run** to seed the baseline:
    ```
    gh workflow run status-poll
    ```
-   First run records current state for every vendor without alerting (unless something is already red). Subsequent runs alert only on change.
+   First run records current state for every vendor without alerting (unless something is already `major` or `critical`). Subsequent runs alert only when a vendor turns `major` or `critical`, or is below that again.
 
 ## Local test
 
@@ -66,7 +67,7 @@ $env:SLACK_WEBHOOK_URL = "https://hooks.slack.com/services/..."
 python poll.py
 ```
 
-Prints a live snapshot table and posts to Slack only if status changed vs `state.json`.
+Prints a live snapshot table and posts to Slack only if a vendor turned `major` or `critical`, or is below that again, vs `state.json`.
 
 ## Adding / verifying vendors
 

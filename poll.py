@@ -3,8 +3,9 @@ Off-platform vendor status poller.
 
 Runs on GitHub Actions cron (NOT on Railway — so a Railway outage cannot take
 down the thing that detects Railway outages). Polls each vendor's Atlassian
-Statuspage JSON, detects changes against committed state, and alerts Slack on
-any change. Detection only — does not keep any service running. Collapses
+Statuspage JSON, detects changes against committed state, and alerts Slack when
+a vendor turns major or critical and when it is below that again. Every change is
+recorded. Detection only — does not keep any service running. Collapses
 time-to-knowing from ~70 min (stranded records) to ~5 min (poll interval).
 
 COST DESIGN (deliberate):
@@ -59,6 +60,7 @@ VENDORS = [
 
 SEVERITY = {"none": "🟢", "minor": "🟡", "major": "🟠", "critical": "🔴", "unknown": "⚪"}
 RANK = {"none": 0, "unknown": 1, "minor": 2, "major": 3, "critical": 4}
+POSTED = ("major", "critical")  # only these, and the first step below them, go to Slack
 
 
 USER_AGENT = "aiterated-status-poller/1"
@@ -236,6 +238,27 @@ def write_neon(changes: list[tuple], neon_url: str) -> None:
         print(f"  WARN: Neon write failed: {type(e).__name__}: {e}", file=sys.stderr)
 
 
+def severity_in_slack(prev: dict | None) -> str | None:
+    """The major or critical that Slack still shows for a vendor, None if there is none.
+    unknown says nothing about the vendor, so only over unknown it is kept in state."""
+    if prev is None:
+        return None
+    return prev["indicator"] if prev["indicator"] in POSTED else prev.get("recovery_owed")
+
+
+def post_alerts(slack_url: str, alerts: list[tuple]) -> None:
+    if alerts:
+        lines = ["*⚠️ Infra status change detected*", ""]
+        for name, old, new, desc, page in alerts:
+            worsened = RANK.get(new, 1) > RANK.get(old if old in RANK else "none", 0)
+            arrow = "↗️" if worsened else "↘️"
+            lines.append(f"{SEVERITY.get(new, '⚪')} *{name}*: {old} {arrow} {new}")
+            if desc:
+                lines.append(f"    {desc}")
+            lines.append(f"    {page}\n")
+        post_slack(slack_url, "\n".join(lines).strip())
+
+
 def main() -> int:
     slack_url = os.environ.get("SLACK_WEBHOOK_URL")
     if not slack_url:
@@ -244,7 +267,8 @@ def main() -> int:
     neon_url = os.environ.get("NEON_DATABASE_URL")  # optional
 
     state = load_state()
-    changes = []
+    changes = []  # every change: recorded
+    alerts = []  # the changes that are also posted to Slack
     snapshot = []
 
     for v in VENDORS:
@@ -262,6 +286,12 @@ def main() -> int:
             old_label = prev_indicator if prev_indicator is not None else "(first check)"
             changes.append((name, old_label, indicator, description, v["page"]))
             state[name] = {"indicator": indicator, "description": description, "last_change": now_iso()}
+            shown = severity_in_slack(prev)
+            if indicator in POSTED or (shown and indicator != "unknown"):
+                # a recovery is told against the severity that was posted, also after unknown
+                alerts.append((name, old_label if indicator in POSTED else shown, indicator, description, v["page"]))
+            elif shown:  # unknown closes nothing
+                state[name]["recovery_owed"] = shown
         elif prev is None:
             # first check, currently healthy — record baseline without alerting
             state[name] = {"indicator": indicator, "description": description, "last_change": now_iso()}
@@ -273,19 +303,12 @@ def main() -> int:
     for name, indicator, desc in snapshot:
         print(f"  {SEVERITY.get(indicator, '⚪')} {name:<12} {indicator:<9} {desc}")
 
+    post_alerts(slack_url, alerts)
     if changes:
-        lines = ["*⚠️ Infra status change detected*", ""]
-        for name, old, new, desc, page in changes:
-            worsened = RANK.get(new, 1) > RANK.get(old if old in RANK else "none", 0)
-            arrow = "↗️" if worsened else "↘️"
-            lines.append(f"{SEVERITY.get(new, '⚪')} *{name}*: {old} {arrow} {new}")
-            if desc:
-                lines.append(f"    {desc}")
-            lines.append(f"    {page}\n")
-        post_slack(slack_url, "\n".join(lines).strip())
         if neon_url:
             write_neon(changes, neon_url)
-        print(f"\n  -> {len(changes)} change(s): Slack alerted" + (", Neon updated" if neon_url else ""))
+        slack_note = f"{len(alerts)} posted to Slack" if alerts else "Slack quiet (below major)"
+        print(f"\n  -> {len(changes)} change(s): {slack_note}" + (", Neon updated" if neon_url else ""))
     else:
         print("\n  -> no changes; Slack quiet, no DB write")
 
