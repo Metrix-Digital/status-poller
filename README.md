@@ -3,8 +3,8 @@
 Off-platform vendor status poller for the Aiterated / HCL fleet. Detects vendor
 outages (Railway, OpenAI, Anthropic, Cloudflare, Neon, GitHub) within ~5 minutes
 and alerts Slack — so we learn about an outage from the system, not from stranded
-records 70 minutes later. Slack gets only `major` and `critical`, and the recovery from
-them; every other change is recorded without a post.
+records 70 minutes later. Slack gets only `major` and `critical`, and the
+first step below them (`minor` or `none`); every other change is recorded without a post.
 
 **Detection only.** It does not keep any service running. Its value is collapsing
 time-to-knowing, which buys: faster customer comms, no time wasted investigating a
@@ -57,7 +57,7 @@ No secrets live in the code (they're in Actions Secrets), so a public repo is sa
    ```
    gh workflow run status-poll
    ```
-   First run records current state for every vendor without alerting (unless something is already `major` or `critical`). Subsequent runs alert only when a vendor turns `major` or `critical`, or recovers from that.
+   First run records current state for every vendor without alerting (unless something is already `major` or `critical`). Subsequent runs alert only when a vendor turns `major` or `critical`, or is below that again.
 
 ## Local test
 
@@ -67,7 +67,7 @@ $env:SLACK_WEBHOOK_URL = "https://hooks.slack.com/services/..."
 python poll.py
 ```
 
-Prints a live snapshot table and posts to Slack only if a vendor turned `major` or `critical`, or recovered from that, vs `state.json`.
+Prints a live snapshot table and posts to Slack only if a vendor turned `major` or `critical`, or is below that again, vs `state.json`.
 
 ## Adding / verifying vendors
 

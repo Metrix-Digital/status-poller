@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import poll  # noqa: E402
 
 RAILWAY = next(v for v in poll.VENDORS if v["name"] == "Railway")
+OPENAI = next(v for v in poll.VENDORS if v["name"] == "OpenAI")
 NOW = datetime(2026, 10, 20, 18, 0, tzinfo=timezone.utc)
 
 
@@ -213,23 +214,47 @@ def poller(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         (("none", "critical", "critical", "none"), ["none ↗️ critical", "critical ↘️ none"]),
         (("none", "major", "critical", "major"), ["none ↗️ major", "major ↗️ critical", "critical ↘️ major"]),
         (("none", "minor", "major"), ["minor ↗️ major"]),
+        (  # a vendor that rests at minor and never reaches none
+            ("minor", "major", "minor", "major", "minor"),
+            ["minor ↗️ major", "major ↘️ minor", "minor ↗️ major", "major ↘️ minor"],
+        ),
     ],
 )
 def test_only_major_critical_and_their_recovery_are_posted(poller, indicators: tuple[str, ...], posted: list[str]) -> None:
     assert poller(*indicators) == posted
 
 
-@pytest.mark.parametrize("step", ["minor", "unknown"])
-def test_recovery_in_steps_is_posted_once_against_the_posted_severity(poller, step: str) -> None:
-    assert poller("none", "critical") == ["none ↗️ critical"]
-    assert poller(step, step) == []
-    assert poller("none") == ["critical ↘️ none"]
-    assert poller("none", "minor", "none") == []  # that recovery is settled; the next minor stays quiet
+def test_recovery_is_posted_at_the_first_step_below_major(poller) -> None:
+    assert poller("none", "critical", "minor") == ["none ↗️ critical", "critical ↘️ minor"]
+    assert set(poller.state()) == {"indicator", "description", "last_change"}
+    assert poller("none", "minor", "none") == []  # the incident is closed; what follows is quiet
+
+
+@pytest.mark.parametrize("end", ["minor", "none"])
+def test_unknown_closes_nothing_and_the_recovery_after_it_is_posted_once(poller, end: str) -> None:
+    assert poller("none", "major") == ["none ↗️ major"]
+    assert poller("unknown", "unknown") == []
+    assert poller.state()["recovery_owed"] == "major"
+    assert poller(end) == [f"major ↘️ {end}"]
+    assert set(poller.state()) == {"indicator", "description", "last_change"}
+    assert poller("minor", "none") == []
 
 
 def test_incident_that_grows_again_after_a_step_down_is_posted(poller) -> None:
-    assert poller("none", "critical", "minor", "major") == ["none ↗️ critical", "minor ↗️ major"]
-    assert poller("minor", "none") == ["major ↘️ none"]
+    assert poller("none", "critical", "minor", "major") == ["none ↗️ critical", "critical ↘️ minor", "minor ↗️ major"]
+    assert poller("minor", "none") == ["major ↘️ minor"]
+
+
+def test_one_run_with_a_major_and_a_minor_vendor_posts_only_the_major(poller, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(poll, "VENDORS", [RAILWAY, OPENAI])
+    posts = capture_slack(monkeypatch)
+    now = {RAILWAY["name"]: ("major", "now major"), OPENAI["name"]: ("minor", "now minor")}
+    monkeypatch.setattr(poll, "fetch_status", lambda vendor: now[vendor["name"]])
+    assert poll.main() == 0
+    assert len(posts) == 1
+    assert f"*{RAILWAY['name']}*: (first check) ↗️ major" in posts[0]
+    assert OPENAI["name"] not in posts[0]
+    assert poller.recorded == ["major", "minor"]
 
 
 def test_quiet_changes_are_still_recorded(poller) -> None:

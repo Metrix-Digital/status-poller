@@ -4,7 +4,7 @@ Off-platform vendor status poller.
 Runs on GitHub Actions cron (NOT on Railway — so a Railway outage cannot take
 down the thing that detects Railway outages). Polls each vendor's Atlassian
 Statuspage JSON, detects changes against committed state, and alerts Slack when
-a vendor turns major or critical and when it recovers from that. Every change is
+a vendor turns major or critical and when it is below that again. Every change is
 recorded. Detection only — does not keep any service running. Collapses
 time-to-knowing from ~70 min (stranded records) to ~5 min (poll interval).
 
@@ -60,7 +60,7 @@ VENDORS = [
 
 SEVERITY = {"none": "🟢", "minor": "🟡", "major": "🟠", "critical": "🔴", "unknown": "⚪"}
 RANK = {"none": 0, "unknown": 1, "minor": 2, "major": 3, "critical": 4}
-POSTED = ("major", "critical")  # only these, and the recovery from them, go to Slack
+POSTED = ("major", "critical")  # only these, and the first step below them, go to Slack
 
 
 USER_AGENT = "aiterated-status-poller/1"
@@ -240,7 +240,7 @@ def write_neon(changes: list[tuple], neon_url: str) -> None:
 
 def severity_in_slack(prev: dict | None) -> str | None:
     """The major or critical that Slack still shows for a vendor, None if there is none.
-    While the vendor steps down (critical -> minor -> none) it is kept in state."""
+    unknown says nothing about the vendor, so only over unknown it is kept in state."""
     if prev is None:
         return None
     return prev["indicator"] if prev["indicator"] in POSTED else prev.get("recovery_owed")
@@ -287,10 +287,10 @@ def main() -> int:
             changes.append((name, old_label, indicator, description, v["page"]))
             state[name] = {"indicator": indicator, "description": description, "last_change": now_iso()}
             shown = severity_in_slack(prev)
-            if indicator in POSTED or (shown and indicator == "none"):
-                # a recovery is told against the severity that was posted, not the last step
+            if indicator in POSTED or (shown and indicator != "unknown"):
+                # a recovery is told against the severity that was posted, also after unknown
                 alerts.append((name, old_label if indicator in POSTED else shown, indicator, description, v["page"]))
-            elif shown:
+            elif shown:  # unknown closes nothing
                 state[name]["recovery_owed"] = shown
         elif prev is None:
             # first check, currently healthy — record baseline without alerting
