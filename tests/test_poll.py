@@ -1,4 +1,4 @@
-"""Railway adapter + page migration guard. requests is stubbed; no network."""
+"""Railway adapter, page migration guard, what is posted. requests is stubbed; no network."""
 
 from __future__ import annotations
 
@@ -172,3 +172,68 @@ def test_guard_fetch_failure_does_not_warn(monkeypatch: pytest.MonkeyPatch, caps
     poll.check_page_migrations(state, "hook", NOW)
     assert posts == []
     assert "page guard: HTTP 503" in capsys.readouterr().err
+
+
+VENDOR = RAILWAY["name"]
+
+
+@pytest.fixture
+def poller(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    """Runs main() once per given status; the only thing kept between runs is state.json."""
+    monkeypatch.setattr(poll, "STATE_FILE", tmp_path / "state.json")
+    monkeypatch.setattr(poll, "VENDORS", [RAILWAY])
+    monkeypatch.setattr(poll, "check_page_migrations", lambda *_args: None)
+    monkeypatch.setenv("SLACK_WEBHOOK_URL", "hook")
+    monkeypatch.setenv("NEON_DATABASE_URL", "db")
+    recorded: list[str] = []
+    monkeypatch.setattr(poll, "write_neon", lambda changes, _url: recorded.extend(c[2] for c in changes))
+    posts = capture_slack(monkeypatch)
+
+    def run(*indicators: str) -> list[str]:
+        """The status lines posted during these runs, one entry per post."""
+        posts.clear()
+        for indicator in indicators:
+            monkeypatch.setattr(poll, "fetch_status", lambda _vendor, i=indicator: (i, f"now {i}"))
+            assert poll.main() == 0
+        return [p.splitlines()[2].split("*: ")[1] for p in posts]
+
+    run.recorded = recorded
+    run.state = lambda: poll.load_state()[VENDOR]
+    return run
+
+
+@pytest.mark.parametrize(
+    ("indicators", "posted"),
+    [
+        (("none", "minor", "none"), []),
+        (("none", "unknown", "none"), []),
+        (("minor",), []),
+        (("major",), ["(first check) ↗️ major"]),
+        (("none", "major", "none"), ["none ↗️ major", "major ↘️ none"]),
+        (("none", "critical", "critical", "none"), ["none ↗️ critical", "critical ↘️ none"]),
+        (("none", "major", "critical", "major"), ["none ↗️ major", "major ↗️ critical", "critical ↘️ major"]),
+        (("none", "minor", "major"), ["minor ↗️ major"]),
+    ],
+)
+def test_only_major_critical_and_their_recovery_are_posted(poller, indicators: tuple[str, ...], posted: list[str]) -> None:
+    assert poller(*indicators) == posted
+
+
+@pytest.mark.parametrize("step", ["minor", "unknown"])
+def test_recovery_in_steps_is_posted_once_against_the_posted_severity(poller, step: str) -> None:
+    assert poller("none", "critical") == ["none ↗️ critical"]
+    assert poller(step, step) == []
+    assert poller("none") == ["critical ↘️ none"]
+    assert poller("none", "minor", "none") == []  # that recovery is settled; the next minor stays quiet
+
+
+def test_incident_that_grows_again_after_a_step_down_is_posted(poller) -> None:
+    assert poller("none", "critical", "minor", "major") == ["none ↗️ critical", "minor ↗️ major"]
+    assert poller("minor", "none") == ["major ↘️ none"]
+
+
+def test_quiet_changes_are_still_recorded(poller) -> None:
+    assert poller("none", "minor", "unknown", "none") == []
+    assert poller.recorded == ["minor", "unknown", "none"]
+    assert set(poller.state()) == {"indicator", "description", "last_change"}
+    assert poller.state()["description"] == "now none"
