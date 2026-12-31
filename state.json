@@ -1,8 +1,8 @@
 {
   "Anthropic": {
-    "description": "All Systems Operational",
-    "indicator": "none",
-    "last_change": "2026-12-27T13:17:56.761774+00:00"
+    "description": "Partially Degraded Service",
+    "indicator": "minor",
+    "last_change": "2026-12-31T17:36:12.006882+00:00"
   },
   "Cloudflare": {
     "description": "Partially Degraded Service",
