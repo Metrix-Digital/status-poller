@@ -20,9 +20,9 @@
     "last_change": "2026-12-20T03:47:51.563551+00:00"
   },
   "Railway": {
-    "description": "Some deployments failing to start (MONITORING)",
-    "indicator": "minor",
-    "last_change": "2027-01-01T21:14:47.415672+00:00"
+    "description": "All Systems Operational",
+    "indicator": "none",
+    "last_change": "2027-01-01T22:25:59.077322+00:00"
   },
   "_page_guard": {
     "last_check": "2026-12-31T22:38:00.193635+00:00",
