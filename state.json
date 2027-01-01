@@ -20,7 +20,7 @@
     "last_change": "2026-12-20T03:47:51.563551+00:00"
   },
   "Railway": {
-    "description": "Some deployments failing to start (TRIAGE)",
+    "description": "Some deployments failing to start (MONITORING)",
     "indicator": "minor",
     "last_change": "2027-01-01T21:14:47.415672+00:00"
   },
